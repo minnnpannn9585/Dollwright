@@ -15,7 +15,8 @@ namespace Dollwright.RetrievalDemo
             {
                 pieces.Add(new CombineInstance{mesh=filter.sharedMesh,transform=Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,angle),new Vector3(w,h,depth))});
             }
-            if(index==FreeAssembly.Hook)
+            if(index==3){Bar(-.28f,0,.38f,1,.86f,0);Bar(.28f,0,.38f,1,.86f,0);Bar(0,.42f,.88f,.16f,.7f,0);}
+            else if(index==FreeAssembly.Hook)
             {
                 Bar(-.29f,.22f,.28f,.65f,.85f);
                 for(int k=0;k<6;k++){float a=(180+k*31)*Mathf.Deg2Rad;Bar(.32f*Mathf.Cos(a),-.10f+.32f*Mathf.Sin(a),.18f,.26f,.8f,a*Mathf.Rad2Deg);}

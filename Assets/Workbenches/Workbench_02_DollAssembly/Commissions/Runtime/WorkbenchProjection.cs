@@ -19,8 +19,8 @@ namespace Dollwright.RetrievalDemo {
   float reflection, lift;
   bool focused;
   const float ShadeDepth = .176f, StartRadius = .125f, EndRadius = .34f;
-  RetrievalDemoController c;GameObject board;Texture2D result;Material mat;Color32[] pixels;const int N=384;float next;bool[] mask=new bool[N*N];
-  public void Initialize(RetrievalDemoController owner){c=owner;CreateFocusLight();board=GameObject.CreatePrimitive(PrimitiveType.Quad);board.name="Workbench_Commission_Picture_And_Shadow";board.transform.position=PaperCenter;board.transform.rotation=ProjectionFrame;board.transform.localScale=Vector3.one*(c.commission.pictureSpan*.32f);board.GetComponent<Collider>().enabled=false;mat=new Material(Shader.Find("Universal Render Pipeline/Unlit"));result=new Texture2D(N,N,TextureFormat.RGBA32,false);result.filterMode=FilterMode.Bilinear;mat.SetTexture("_BaseMap",result);board.GetComponent<Renderer>().sharedMaterial=mat;}
+  RetrievalDemoController c;
+  public void Initialize(RetrievalDemoController owner){c=owner;CreateFocusLight();}
   void CreateFocusLight(){var env=GameObject.Find("Lighting_Warm_Window_And_Lamp");environmentLights=env?env.GetComponentsInChildren<Light>(true):new Light[0];lightLevels=new float[environmentLights.Length];for(int i=0;i<lightLevels.Length;i++)lightLevels[i]=environmentLights[i].intensity;
    sky=RenderSettings.ambientSkyColor;equator=RenderSettings.ambientEquatorColor;ground=RenderSettings.ambientGroundColor;reflection=RenderSettings.reflectionIntensity;
    shade=GameObject.Find("Lamp_Bell_Shade").transform;
@@ -54,7 +54,6 @@ namespace Dollwright.RetrievalDemo {
    beamMesh=new Mesh{name="Assembly_Light_Shaft"};beamMesh.SetVertices(v);beamMesh.SetTriangles(tris,0);beamMesh.RecalculateBounds();focusRoot.AddComponent<MeshFilter>().sharedMesh=beamMesh;var r=focusRoot.AddComponent<MeshRenderer>();r.sharedMaterial=beamMaterial;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;focusRoot.SetActive(false);
   }
   public void SetVisible(bool visible){
-   board.SetActive(visible);
    focused=visible;
    ApplyLampPose();
   }
@@ -94,18 +93,9 @@ namespace Dollwright.RetrievalDemo {
    RenderSettings.ambientGroundColor=ground*ambient;
    RenderSettings.reflectionIntensity=reflection*ambient;
   }
-  void LateUpdate(){AdvanceLamp(Time.unscaledDeltaTime);if(c.State==RetrievalDemoController.Mode.Assembly&&Time.unscaledTime>=next){next=Time.unscaledTime+.05f;Refresh();}}
-  public void Refresh(){if(!result)return;var image=c.commission.apertureImages[c.Picture];pixels=new Color32[N*N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)pixels[y*N+x]=image.GetPixelBilinear(y/(float)(N-1),x/(float)(N-1));System.Array.Clear(mask,0,mask.Length);
-   Draw(c.Free.torso.transform.GetComponent<MeshFilter>());
-   for(int i=0;i<FreeAssembly.PartCount;i++)if(c.Free.equipped[i])foreach(var m in c.Free.parts[i].GetComponentsInChildren<MeshFilter>())if(m.GetComponent<Renderer>()&&m.GetComponent<Renderer>().enabled)Draw(m);
-   for(int i=0;i<pixels.Length;i++)if(mask[i])pixels[i]=Color.Lerp(pixels[i],new Color(.08f,.65f,.85f),.58f);result.SetPixels32(pixels);result.Apply(false);
-  }
-  Vector2 Point(Transform t,Vector3 v){var w=Quaternion.Inverse(ProjectionFrame)*(t.TransformPoint(v)-c.Doll.transform.position);float span=c.commission.pictureSpan*.32f;return new Vector2((w.x/span+.5f)*(N-1),(w.y/span+.5f)*(N-1));}
-  void Draw(MeshFilter m){if(!m||!m.sharedMesh)return;var vs=m.sharedMesh.vertices;var tri=m.sharedMesh.triangles;for(int i=0;i<tri.Length;i+=3)Triangle(Point(m.transform,vs[tri[i]]),Point(m.transform,vs[tri[i+1]]),Point(m.transform,vs[tri[i+2]]));}
-  static float Cross(Vector2 a,Vector2 b,Vector2 p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
-  void Triangle(Vector2 a,Vector2 b,Vector2 d){if(Mathf.Abs(Cross(a,b,d))<.02f)return;int x0=Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.x,Mathf.Min(b.x,d.x))),0,N-1),x1=Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.x,Mathf.Max(b.x,d.x))),0,N-1),y0=Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.y,Mathf.Min(b.y,d.y))),0,N-1),y1=Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.y,Mathf.Max(b.y,d.y))),0,N-1);
-   for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){var p=new Vector2(x+.5f,y+.5f);float u=Cross(a,b,p),v=Cross(b,d,p),w=Cross(d,a,p);if((u>=0&&v>=0&&w>=0)||(u<=0&&v<=0&&w<=0))mask[y*N+x]=true;}}
-  void OnDestroy(){if(c && board && focusRoot && shade && bulb && idlePool && focusLight && beamMaterial){lift=0;SetVisible(false);}if(focusRoot)Destroy(focusRoot);if(beamMaterial)Destroy(beamMaterial);if(beamMesh)Destroy(beamMesh);if(board)Destroy(board);if(mat)Destroy(mat);if(result)Destroy(result);}
+  void LateUpdate(){AdvanceLamp(Time.unscaledDeltaTime);}
+  public void Refresh(){} // Kept for the archived retrieval editor tools.
+  void OnDestroy(){if(c && focusRoot && shade && bulb && idlePool && focusLight && beamMaterial){lift=0;SetVisible(false);}if(focusRoot)Destroy(focusRoot);if(beamMaterial)Destroy(beamMaterial);if(beamMesh)Destroy(beamMesh);}
  }
 }
 

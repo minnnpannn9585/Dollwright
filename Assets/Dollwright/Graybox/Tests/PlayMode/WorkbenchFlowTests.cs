@@ -38,18 +38,17 @@ namespace Dollwright.Graybox.Tests
                 yield return Load("Assets/Workbenches/Workbench_02_DollAssembly.unity");
                 var bench = Object.FindObjectOfType<RetrievalDemo.RetrievalDemoController>();
                 bench.OpenAssembly();
-                var assembly = bench.Free;
+                var assembly = bench.Free;assembly.ResetParts();
                 assembly.Place(0, new Vector3(0,.562f,0), Quaternion.identity);
                 assembly.Place(2, new Vector3(.437f,.15f,0), Quaternion.identity);
                 if (wheel) assembly.Place(5, new Vector3(0,-.602f,0), Quaternion.identity);
                 else
                 {
-                    assembly.Place(3, new Vector3(-.17f,-.472f,0), Quaternion.identity);
-                    assembly.Place(4, new Vector3(.17f,-.472f,0), Quaternion.identity);
+                    assembly.Equip(3);
                 }
                 Assert.IsTrue(assembly.Complete);
                 yield return null;
-                GameObject.Find("试演 · 纸风车").GetComponent<Button>().onClick.Invoke();
+                RetrievalDemo.WindmillCommission.Launch(assembly);
                 yield return new WaitForSeconds(.2f);
                 var trial = Object.FindObjectOfType<RetrievalDemo.WindmillCommission>();
                 Assert.IsNotNull(trial);

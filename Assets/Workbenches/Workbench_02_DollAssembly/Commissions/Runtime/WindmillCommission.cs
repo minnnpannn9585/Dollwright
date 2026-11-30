@@ -63,10 +63,10 @@ namespace Dollwright.RetrievalDemo
         public static void LaunchRoute(FreeAssembly assembly,string scene,bool useAssembly)
         {
             var saved = new Loadout { rotation = assembly.transform.rotation };
-            assembly.positions.CopyTo(saved.mounts,0);
-            assembly.rotations.CopyTo(saved.turns,0);
-            assembly.equipped.CopyTo(saved.used,0);
-            assembly.sizes.CopyTo(saved.sizes,0);
+            System.Array.Copy(assembly.positions,saved.mounts,FreeAssembly.PartCount);
+            System.Array.Copy(assembly.rotations,saved.turns,FreeAssembly.PartCount);
+            System.Array.Copy(assembly.equipped,saved.used,FreeAssembly.PartCount);
+            System.Array.Copy(assembly.sizes,saved.sizes,FreeAssembly.PartCount);
             workInProgress = saved;
             travelling = useAssembly ? saved : null;
             PaperRoute.Refitting = false;
@@ -77,7 +77,7 @@ namespace Dollwright.RetrievalDemo
         {
             if (!returning) return;
             returning = false;
-            bench.OpenAssembly();
+            bench.OpenAssembly();bench.Free.ResetParts();
             var original = workInProgress;
             if (PaperRoute.Refitting && travelling != null && (original == null || System.Array.IndexOf(original.used,true)<0))
                 original = travelling;

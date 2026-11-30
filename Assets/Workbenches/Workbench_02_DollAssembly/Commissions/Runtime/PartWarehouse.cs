@@ -17,7 +17,7 @@ namespace Dollwright.RetrievalDemo {
     tabs[n].color=categories[n]==face?new Color(.38f,.44f,.36f,.95f):new Color(.18f,.16f,.14f,.8f);
    int cell=0;
    for(int i=0;i<slots.Length;i++){
-    bool show=FreeAssembly.DefaultFace(i)==face;
+    bool show=owner.campaign.Available(i) && FreeAssembly.DefaultFace(i)==face;
     slots[i].gameObject.SetActive(show);
     if(!show)continue;
     ((RectTransform)slots[i].transform).anchoredPosition=new Vector2((cell%2)*112,-66-(cell/2)*125);
@@ -68,12 +68,12 @@ namespace Dollwright.RetrievalDemo {
    background.color=overWarehouse?new Color(.29f,.43f,.35f,.7f):panelColor;
    dragIcon.gameObject.SetActive(holding);
    if(holding){
-    dragIcon.texture=textures[owner.Free.selected];
+    dragIcon.texture=textures[owner.Free.Kind(owner.Free.selected)];
     dragIcon.rectTransform.position=Input.mousePosition+new Vector3(12,-12,0);
    }
    for(int i=0;i<slots.Length;i++){
-    cameras[i].enabled=slots[i].gameObject.activeInHierarchy || (holding && i==owner.Free.selected);
-    counts[i].text=owner.Free.equipped[i]?"✓":"";images[i].color=owner.Free.equipped[i]?new Color(.45f,.5f,.5f,1):Color.white;
+    cameras[i].enabled=slots[i].gameObject.activeInHierarchy || (holding && i==owner.Free.Kind(owner.Free.selected));
+    counts[i].text="";images[i].color=Color.white;
    }
   }
   static RectTransform Rect(Transform p,string name,float x,float y,float w,float h){var g=new GameObject(name,typeof(RectTransform));g.transform.SetParent(p,false);var rt=(RectTransform)g.transform;rt.anchorMin=rt.anchorMax=rt.pivot=new Vector2(0,1);rt.anchoredPosition=new Vector2(x,-y);rt.sizeDelta=new Vector2(w,h);return rt;}

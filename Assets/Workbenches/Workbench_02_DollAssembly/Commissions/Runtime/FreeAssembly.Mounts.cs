@@ -15,7 +15,8 @@ namespace Dollwright.RetrievalDemo
   int hoverFace=-1;
   Vector3 previewPoint;
   public string Notice {get;private set;}
-  public bool HasSelection=>selected>=0 && selected<PartCount && equipped[selected];
+  public void Require(string message){Notice=message;}
+  public bool HasSelection=>selected>=0 && selected<Slots && equipped[selected];
   public bool HoldingPart=>pressed && pieceOrigin && HasSelection && (dragging || Time.unscaledTime-pressTime>=.22f);
   public static string NameOf(Face f)=>faceNames[(int)f];
   static Vector3 Normal(Face f){Vector3 v=Vector3.zero;v[(int)f/2]=((int)f%2==0?-1:1);return v;}
@@ -28,9 +29,20 @@ namespace Dollwright.RetrievalDemo
    return i==1?Face.Left:Face.Right;
   }
   static int AxisOf(Face f,int row){int depth=(int)f/2;return row==0?(depth==0?1:0):(depth==2?1:2);}
-  static Quaternion MountRotation(int i,Face face)
+  static bool IsSide(Face face)=>face==Face.Left || face==Face.Right;
+  bool CanMountOn(int i,Face face)
   {
-   Vector3 from=Normal(DefaultFace(i)),to=Normal(face);
+   Face home=DefaultFace(Kind(i));
+   return home==Face.Front || (IsSide(home)?IsSide(face):face==home);
+  }
+  string MountHint(int i)
+  {
+   Face home=DefaultFace(Kind(i));
+   return names[i]+"只能装在"+(IsSide(home)?"躯干左侧或右侧":NameOf(home));
+  }
+  Quaternion MountRotation(int i,Face face)
+  {
+   Vector3 from=Normal(DefaultFace(Kind(i))),to=Normal(face);
    if(Vector3.Dot(from,to)<-.99f)return Quaternion.AngleAxis(180,Mathf.Abs(from.y)>.5f?Vector3.right:Vector3.up);
    return Quaternion.FromToRotation(from,to);
   }
@@ -42,7 +54,7 @@ namespace Dollwright.RetrievalDemo
   }
   public Face FaceOf(int i)
   {
-   var ext=Extent(i,rotations[i]); float best=float.MaxValue; Face result=DefaultFace(i);
+   var ext=Extent(i,rotations[i]); float best=float.MaxValue; Face result=DefaultFace(Kind(i));
    for(int k=0;k<6;k++){int a=k/2;float gap=Mathf.Abs(positions[i][a]*Normal((Face)k)[a]-TorsoSize[a]*.5f-ext[a]-.002f);if(gap<best){best=gap;result=(Face)k;}}
    return result;
   }
@@ -50,7 +62,7 @@ namespace Dollwright.RetrievalDemo
   public float AxisValue(int row)=>positions[selected][AxisOf(FaceOf(selected),row)];
   bool Fits(int i,Vector3 p,Vector3 extent)
   {
-   for(int j=0;j<PartCount;j++)if(i!=j && equipped[j]){
+   for(int j=0;j<Slots;j++)if(i!=j && equipped[j]){
     Vector3 diff=positions[j]-p, min=extent+Extent(j,rotations[j]);
     if(Mathf.Abs(diff.x)<min.x+.001f && Mathf.Abs(diff.y)<min.y+.001f && Mathf.Abs(diff.z)<min.z+.001f)return false;
    }
@@ -62,11 +74,12 @@ namespace Dollwright.RetrievalDemo
    Vector3 extent=Extent(i,MountRotation(i,face)),half=TorsoSize*.5f,normal=Normal(face);
    Vector3 desired=normal*(half[depth]+extent[depth]+.002f);
    if(natural && depth==0)desired.y=.13f;
-   if(natural && (i==3 || i==4))desired.x=i==3?-.17f:.17f;
+   if(natural && Kind(i)==4)desired.x=.17f;
    result=desired;if(Fits(i,result,extent))return true;
+   if(natural && i>=PartCount)return false;
    float umax=half[u]-.015f,vmax=half[v]-.015f;
    var us=new List<float>{desired[u],-umax,umax};var vs=new List<float>{desired[v],-vmax,vmax};
-   for(int j=0;j<PartCount;j++)if(j!=i && equipped[j]){
+   for(int j=0;j<Slots;j++)if(j!=i && equipped[j]){
     Vector3 gap=extent+Extent(j,rotations[j])+Vector3.one*.003f;
     us.Add(positions[j][u]-gap[u]);us.Add(positions[j][u]+gap[u]);
     vs.Add(positions[j][v]-gap[v]);vs.Add(positions[j][v]+gap[v]);
@@ -82,29 +95,32 @@ namespace Dollwright.RetrievalDemo
   public bool Equip(int i)
   {
    CancelGesture();Notice="";
-   if(equipped[i]){selected=i;return true;}
-   Face f=DefaultFace(i);
+   i=AvailableSlot(i);
+   Face f=DefaultFace(Kind(i));
    if(!FindMount(i,f,true,out var p)){Notice=NameOf(f)+"空间不足";return false;}
    selected=i;Place(i,p,MountRotation(i,f));return true;
   }
   public bool Transfer(Face f)
   {
    if(!HasSelection)return false;
-   if(FaceOf(selected)==f)return true;
+   if(!CanMountOn(selected,f)){Notice=MountHint(selected);return false;}
+   if(FaceOf(selected)==f){Notice="";return true;}
    if(!FindMount(selected,f,false,out var p)){Notice=NameOf(f)+"空间不足，已保留原位置";return false;}
    Place(selected,p,MountRotation(selected,f));Notice="";return true;
   }
   public bool SetAxisValue(int row,float value)
   {
    if(!HasSelection || float.IsNaN(value) || float.IsInfinity(value))return false;
-   int i=selected,axis=AxisOf(FaceOf(i),row);Vector3 p=positions[i];float limit=TorsoSize[axis]*.5f-.015f;
+   int i=selected;Face face=FaceOf(i);
+   if(!CanMountOn(i,face)){Notice=MountHint(i);return false;}
+   int axis=AxisOf(face,row);Vector3 p=positions[i];float limit=TorsoSize[axis]*.5f-.015f;
    p[axis]=Mathf.Clamp(value,-limit,limit);
    if(!Fits(i,p,Extent(i,rotations[i]))){Notice="这里已有零件";return false;}
    Place(i,p,rotations[i]);Notice=Mathf.Abs(value-p[axis])>.0001f?"已到安装面边缘":"";return true;
   }
   public void PointerDown(Vector2 mouse)
   {
-   CancelGesture();Notice="";Physics.SyncTransforms();int hit=Pick(mouse);pieceOrigin=hit>=0 && hit<PartCount;if(pieceOrigin)selected=hit;
+   CancelGesture();Notice="";Physics.SyncTransforms();int hit=Pick(mouse);pieceOrigin=hit>=0 && hit<Slots;if(pieceOrigin)selected=hit;
    pressPoint=lastPoint=mouse;pressTime=Time.unscaledTime;pressed=true;
   }
   public void PointerMove(Vector2 mouse,bool overUI)
@@ -116,7 +132,12 @@ namespace Dollwright.RetrievalDemo
     if(overUI || !torso.Raycast(ray,out var hit,30)){hoverFace=-1;return;}
     var local=transform.InverseTransformDirection(hit.normal);int axis=Mathf.Abs(local.x)>.7f?0:Mathf.Abs(local.y)>.7f?1:2;
     int next=axis*2+(local[axis]>0?1:0);
-    if(hoverFace!=next){hoverFace=next;Face f=(Face)next;if(FaceOf(selected)==f){previewPoint=positions[selected];previewFits=true;}else previewFits=FindMount(selected,f,false,out previewPoint);}
+    if(hoverFace!=next){
+     hoverFace=next;Face face=(Face)next;
+     if(!CanMountOn(selected,face))previewFits=false;
+     else if(FaceOf(selected)==face){previewPoint=positions[selected];previewFits=true;}
+     else previewFits=FindMount(selected,face,false,out previewPoint);
+    }
    }else{
     rotating=true;var delta=mouse-lastPoint;
     transform.rotation=Quaternion.AngleAxis(-delta.y*.45f,owner.view.transform.right)*Quaternion.AngleAxis(delta.x*.45f,owner.view.transform.up)*transform.rotation;

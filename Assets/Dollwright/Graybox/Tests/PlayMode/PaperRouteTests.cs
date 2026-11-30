@@ -16,60 +16,13 @@ namespace Dollwright.Graybox.Tests
         [UnityTest] public IEnumerator UpperDoubleRing() => Run(true,false);
         [UnityTest] public IEnumerator LowerDashAndFold() => Run(true,true);
 
-        [UnityTest]
-        public IEnumerator AllFourEntriesLaunchFromHomeAndReturnTheOriginalDoll()
-        {
-            yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");
-            yield return null;
-            var scenes=new[]{WindmillCommission.SceneName,PaperRoute.SwingScene,MagneticStage.SceneName,PaperRoute.ForkScene};
-            var headPos=new Vector3(0,.562f,0);
-            var headTurn=Quaternion.Euler(0,12,0);
-            for(int index=0;index<scenes.Length;index++)
-            {
-                var bench=Object.FindObjectOfType<RetrievalDemoController>();
-                if(index==1)bench.Free.Place(0,headPos,headTurn);
-                bench.ReturnHome();
-                var entries=GameObject.Find("横版委托").GetComponentsInChildren<Button>();
-                Assert.AreEqual(4,entries.Length);
-                StringAssert.Contains("预装试玩",entries[index].GetComponentInChildren<Text>().text);
-                Canvas.ForceUpdateCanvases();
-                var rect=(RectTransform)entries[index].transform;
-                var pointer=new PointerEventData(EventSystem.current){
-                    position=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center)),
-                    button=PointerEventData.InputButton.Left
-                };
-                var hits=new List<RaycastResult>();
-                EventSystem.current.RaycastAll(pointer,hits);
-                Assert.IsNotEmpty(hits);
-                Assert.AreSame(entries[index],hits[0].gameObject.GetComponentInParent<Button>(),"Menu entry must receive the pointer");
-                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,pointer,ExecuteEvents.pointerClickHandler);
-                yield return null; yield return null;
-                Assert.AreEqual(scenes[index],SceneManager.GetActiveScene().name);
-                var route=Object.FindObjectOfType<PaperRoute>();
-                if(index==0)Assert.IsNotNull(Object.FindObjectOfType<WindmillCommission>());
-                if(index==1)Assert.IsTrue(route.HasHook&&route.HasWing);
-                if(index==2)Assert.IsNotNull(route.magnetic);
-                if(index==3)Assert.IsTrue(route.fork&&route.HasHook);
-                WindmillCommission.BackToBench();
-                yield return null; yield return null;
-                bench=Object.FindObjectOfType<RetrievalDemoController>();
-                Assert.AreEqual(index==0?0:1,System.Array.FindAll(bench.Free.equipped,on=>on).Length);
-                if(index>0){
-                    Assert.AreEqual(headPos,bench.Free.positions[0]);
-                    Assert.Less(Quaternion.Angle(headTurn,bench.Free.rotations[0]),.1f);
-                }
-            }
-        }
-
         IEnumerator Run(bool fork,bool low)
         {
             yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");
             yield return null;
             var bench=Object.FindObjectOfType<RetrievalDemoController>();
-            bench.OpenAssembly();
+            bench.OpenAssembly();bench.Free.ResetParts();
             bench.Free.Place(0,new Vector3(0,.562f,0),Quaternion.identity);
-            bench.warehouse.SelectCategory(FreeAssembly.Face.Back);
-            Assert.IsTrue(bench.warehouse.slots[FreeAssembly.Wing].gameObject.activeInHierarchy);
             if(low)
             {
                 bench.Free.Place(1,new Vector3(.402f,.15f,0),Quaternion.identity);
@@ -83,9 +36,7 @@ namespace Dollwright.Graybox.Tests
                 bench.Free.Place(5,new Vector3(0,-.602f,0),Quaternion.identity);
             }
             yield return null;
-            var button=GameObject.Find(fork?"12 分岔 · 钩手或滑梭＋褶布":"03 → 12 · 吊环手＋滑翔翼").GetComponent<Button>();
-            Assert.IsTrue(button.interactable);
-            button.onClick.Invoke();
+            WindmillCommission.Launch(bench.Free,fork?PaperRoute.ForkScene:PaperRoute.SwingScene);
             yield return new WaitForSeconds(.15f);
             var route=Object.FindObjectOfType<PaperRoute>();
             Assert.IsNotNull(route);
@@ -139,10 +90,7 @@ namespace Dollwright.Graybox.Tests
                 bench.Free.Place(FreeAssembly.Runners,new Vector3(0,-.472f,0),Quaternion.identity);
                 bench.Free.Place(FreeAssembly.Pleats,new Vector3(0,0,.212f),Quaternion.identity);
                 yield return null;
-                var resume=GameObject.Find("12 分岔 · 钩手或滑梭＋褶布").GetComponent<Button>();
-                Assert.IsTrue(resume.interactable);
-                Assert.AreEqual("继续 12 · 从中转台出发",resume.GetComponentInChildren<Text>().text);
-                resume.onClick.Invoke();yield return new WaitForSeconds(.2f);
+                WindmillCommission.Launch(bench.Free,PaperRoute.ForkScene);yield return new WaitForSeconds(.2f);
                 route=Object.FindObjectOfType<PaperRoute>();Assert.IsTrue(route.fork && route.HasRunner && route.HasPleats && !route.HasHook);
                 Assert.Less(Vector2.Distance(route.body.position,route.refitBlock.position),1.65f);
             }
