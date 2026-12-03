@@ -1,20 +1,20 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 namespace Dollwright.RetrievalDemo
 {
  public sealed partial class FreeAssembly : MonoBehaviour
  {
-  public const int Hook=6, Wing=7, Runners=8, Pleats=9, Weight=10, Magnet=11, Boots=12, RightArm=13, PartCount=14, CoreIndex=int.MaxValue;
+  public const int Hook=6, Wing=7, Runners=8, Pleats=9, Weight=10, Magnet=11, Boots=12, RightArm=13, SteelHelmet=14, PartCount=15, CoreIndex=int.MaxValue;
   public int Slots=>equipped.Length;
   int[] kinds=new int[PartCount];
   public int Kind(int i)=>i<PartCount?i:kinds[i];
   bool Has(int kind){for(int i=0;i<Slots;i++)if(connected[i]&&Kind(i)==kind)return true;return false;}
-  public bool HasHead => Has(0) || Has(Magnet);
+  public bool HasHead => Has(0) || Has(Magnet) || Has(SteelHelmet);
   public bool HasArm => Has(1)||Has(RightArm)||Has(2)||Has(Hook)||Has(Weight);
   public bool HasDrive => Has(3)||Has(5)||Has(Runners)||Has(Boots);
   public static readonly Vector3 TorsoSize=new Vector3(.64f,.72f,.30f);
-  public Vector3[] sizes={new Vector3(.40f,.40f,.38f),new Vector3(.16f,.30f,.18f),new Vector3(.23f,.42f,.24f),new Vector3(.44f,.26f,.22f),new Vector3(.28f,.22f,.22f),new Vector3(.48f,.48f,.20f),new Vector3(.22f,.34f,.2f),new Vector3(.78f,.25f,.14f),new Vector3(.47f,.22f,.3f),new Vector3(.50f,.26f,.12f),new Vector3(.24f,.30f,.24f),new Vector3(.39f,.35f,.29f),new Vector3(.49f,.24f,.32f),new Vector3(.16f,.30f,.18f)};
-  public string[] names={"头部","左短臂","伸缩手臂","基础双腿","右腿","滚轮","吊环手","滑翔翼","滑梭双足","褶布身","配重木手","磁石头","配重靴","右短臂"};
+  public Vector3[] sizes={new Vector3(.40f,.40f,.38f),new Vector3(.16f,.30f,.18f),new Vector3(.23f,.42f,.24f),new Vector3(.44f,.26f,.22f),new Vector3(.28f,.22f,.22f),new Vector3(.48f,.48f,.20f),new Vector3(.22f,.34f,.2f),new Vector3(.78f,.25f,.14f),new Vector3(.47f,.22f,.3f),new Vector3(.50f,.26f,.12f),new Vector3(.24f,.30f,.24f),new Vector3(.39f,.35f,.29f),new Vector3(.49f,.24f,.32f),new Vector3(.16f,.30f,.18f),new Vector3(.45f,.39f,.40f)};
+  public string[] names={"头部","左短臂","伸缩手臂","基础双腿","右腿","滚轮","吊环手","滑翔翼","滑梭双足","褶布身","配重木手","磁石头","钢铁双腿","右短臂","钢铁头盔"};
   public Vector3[] positions=new Vector3[PartCount];public Quaternion[] rotations=new Quaternion[PartCount];
   public BoxCollider torso; public BoxCollider[] parts=new BoxCollider[PartCount];
   public bool[] connected=new bool[PartCount];public string[] reasons=new string[PartCount];

@@ -7,19 +7,10 @@ namespace Dollwright.RetrievalDemo
     {
         const string PaperAssets = "Workshop01Paper/";
 
-        sealed class PaperBelt
-        {
-            public Surface surface;
-            public Transform root, rail, leftGear, rightGear;
-            public Transform[] links;
-            public float gearScale;
-        }
-
         readonly List<Transform> plateBases = new List<Transform>();
         Transform exitFrame, exitLeaf;
         Transform workshopArt, workshopBackdrop;
         float backdropAspect;
-        readonly List<PaperBelt> paperBelts = new List<PaperBelt>();
         Transform[] buttonCaps;
         Vector3[] buttonRestPositions;
 
@@ -30,9 +21,7 @@ namespace Dollwright.RetrievalDemo
                 Resources.Load<GameObject>(PaperAssets+"Paper_Block_B"),
                 Resources.Load<GameObject>(PaperAssets+"Paper_Block_C"),
             };
-            var link = Resources.Load<GameObject>(PaperAssets+"Chain_Link");
-            var rail = Resources.Load<GameObject>(PaperAssets+"Chain_Rail_1m");
-            var cog = Resources.Load<GameObject>(PaperAssets+"Gear_Cog");
+            var board = Resources.Load<GameObject>(PaperAssets+"Paper_Platform_Cap");
             var exit = Resources.Load<GameObject>(PaperAssets+"Workshop_Exit");
             var button = Resources.Load<GameObject>(PaperAssets+"Weight_Button");
             var background = Resources.Load<Texture2D>(PaperAssets+"Workshop01_Background");
@@ -40,7 +29,7 @@ namespace Dollwright.RetrievalDemo
             var normal = Resources.Load<Texture2D>(PaperAssets+"Textures/Paper_Normal");
             var paperShader = Resources.Load<Shader>(PaperAssets+"WorkshopPaper");
             var backdropShader = Shader.Find("Universal Render Pipeline/Unlit");
-            if(!blocks[0] || !blocks[1] || !blocks[2] || !link || !rail || !cog || !exit ||
+            if(!blocks[0] || !blocks[1] || !blocks[2] || !board || !exit ||
                !button || !background || !albedo || !normal || !paperShader || !backdropShader)
                 return;
 
@@ -62,13 +51,14 @@ namespace Dollwright.RetrievalDemo
                                    backdrop, PrimitiveType.Quad, workshopArt);
             foreach(var surface in surfaces)
             {
-                if(surface.belt==0)
+                if(!surface.IsDoor && surface.a.y==0)
                     DressFloor(surface, blocks, paper, shadowPaper);
-                else
-                    DressBelt(surface, link, rail, cog, paper);
+                else{
+                    surface.paper=PaperModel(board,workshopArt,paper);
+                    surface.paper.name=surface.IsDoor?"Paper trapdoor":"Paper landing";
+                    DrawSurface(surface);
+                }
                 surface.mesh.GetComponent<Renderer>().enabled=false;
-                if(surface.teeth!=null)
-                    foreach(var tooth in surface.teeth)tooth.GetComponent<Renderer>().enabled=false;
             }
 
             buttonCaps=new Transform[switches.Count];
@@ -112,53 +102,8 @@ namespace Dollwright.RetrievalDemo
                 }
         }
 
-        void DressBelt(Surface surface, GameObject link, GameObject rail, GameObject cog, Material paper)
-        {
-            var root=ArtGroup("Paper conveyor",workshopArt);
-            var belt=new PaperBelt {surface=surface,root=root};
-            belt.rail=PaperModel(rail,root,paper);
-            belt.leftGear=PaperModel(cog,root,paper);
-            belt.rightGear=PaperModel(cog,root,paper);
-            float length=Mathf.Max(Vector2.Distance(surface.a,surface.off),Vector2.Distance(surface.a,surface.on));
-            belt.gearScale=Mathf.Min(.85f,length*1.03f);
-            belt.links=new Transform[Mathf.Max(3,Mathf.RoundToInt(length/.26f))];
-            for(int i=0;i<belt.links.Length;i++)belt.links[i]=PaperModel(link,root,paper);
-            paperBelts.Add(belt);
-        }
-
         void SyncWorkshopArt()
         {
-            foreach(var belt in paperBelts)
-            {
-                var surface=belt.surface;
-                Vector2 first=surface.a, last=surface.b;
-                if(first.x>last.x)(first,last)=(last,first);
-                Vector2 delta=last-first;
-                float length=delta.magnitude;
-                belt.root.localPosition=new Vector3(first.x,first.y,-.17f);
-                belt.root.localRotation=Quaternion.AngleAxis(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,Vector3.forward);
-                belt.rail.localScale=new Vector3(length,.85f,1);
-                float pitch=length/belt.links.Length;
-                float distance=now.time*Belt(surface);
-                for(int i=0;i<belt.links.Length;i++)
-                {
-                    var tread=belt.links[i];
-                    float center=Mathf.Repeat((i+.5f)*pitch+distance,length);
-                    // Fold the links off the running surface as they enter either end roller.
-                    float end=Mathf.Clamp01(Mathf.Min(center,length-center)/(pitch*.54f));
-                    tread.localPosition=new Vector3(center,-.063f*(1-end),0);
-                    tread.localRotation=Quaternion.AngleAxis((center<length*.5f?1:-1)*32f*(1-end),Vector3.forward);
-                    tread.localScale=new Vector3(Mathf.Max(.03f,end)*pitch/.19f,.82f,1);
-                }
-                float inset=Mathf.Min(.19f,length*.21f);
-                float gearHeight=-.267f*belt.gearScale;
-                belt.leftGear.localPosition=new Vector3(inset,gearHeight,-.304f);
-                belt.rightGear.localPosition=new Vector3(length-inset,gearHeight,-.304f);
-                var spin=Quaternion.AngleAxis(-distance/(.23f*belt.gearScale)*Mathf.Rad2Deg,Vector3.forward);
-                belt.leftGear.localRotation=spin;
-                belt.rightGear.localRotation=spin;
-                belt.leftGear.localScale=belt.rightGear.localScale=Vector3.one*belt.gearScale;
-            }
             for(int i=0;i<buttonCaps.Length;i++)
                 if(buttonCaps[i])
                     buttonCaps[i].position=transform.TransformPoint(buttonRestPositions[i]-

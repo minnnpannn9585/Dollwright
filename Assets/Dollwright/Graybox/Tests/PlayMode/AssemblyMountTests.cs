@@ -61,7 +61,7 @@ namespace Dollwright.Graybox.Tests
     foreach(FreeAssembly.Face face in System.Enum.GetValues(typeof(FreeAssembly.Face))){
      bool allowed;
      switch(i){
-      case 0:case FreeAssembly.Magnet:allowed=face==FreeAssembly.Face.Top;break;
+      case 0:case FreeAssembly.Magnet:case FreeAssembly.SteelHelmet:allowed=face==FreeAssembly.Face.Top;break;
       case 3:case 4:case 5:case FreeAssembly.Runners:case FreeAssembly.Boots:allowed=face==FreeAssembly.Face.Bottom;break;
       case FreeAssembly.Wing:allowed=face==FreeAssembly.Face.Back;break;
       case FreeAssembly.Pleats:allowed=true;break;
@@ -102,7 +102,9 @@ namespace Dollwright.Graybox.Tests
      Assert.AreEqual(System.Array.IndexOf(expected,i)>=0,store.slots[i].gameObject.activeInHierarchy,face+" / "+free.names[i]);
    }
    bench.campaign.progress.hook=bench.campaign.progress.wing=true;
-   Category(FreeAssembly.Face.Top,0);
+   bench.campaign.progress.steel=false;
+   bench.campaign.progress.steelHelmet=true;
+   Category(FreeAssembly.Face.Top,0,FreeAssembly.SteelHelmet);
    Category(FreeAssembly.Face.Right,FreeAssembly.Hook,FreeAssembly.RightArm);
    Category(FreeAssembly.Face.Bottom,3);
    Category(FreeAssembly.Face.Front);

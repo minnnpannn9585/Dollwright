@@ -22,7 +22,7 @@ namespace Dollwright.RetrievalDemo
   static Vector3 Normal(Face f){Vector3 v=Vector3.zero;v[(int)f/2]=((int)f%2==0?-1:1);return v;}
   public static Face DefaultFace(int i)
   {
-   if(i==0 || i==Magnet)return Face.Top;
+   if(i==0 || i==Magnet || i==SteelHelmet)return Face.Top;
    if(i==3 || i==4 || i==5 || i==Runners || i==Boots)return Face.Bottom;
    if(i==Wing)return Face.Back;
    if(i==Pleats)return Face.Front;
