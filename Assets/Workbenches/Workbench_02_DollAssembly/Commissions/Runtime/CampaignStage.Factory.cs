@@ -10,6 +10,7 @@ namespace Dollwright.RetrievalDemo
         static readonly Vector2 FactoryCheckpoint = new Vector2(-11f, 1.15f);
         const float FurnaceLeft = -5.8f, FurnaceRight = 5.9f;
         const float BridgeStart = -8.9f, BridgeEnd = -6.45f, Basement = -4.4f;
+        const float VentRoof = -5.35f, VentFloor = -7.18f;
         const int FactoryExitDoor = 1 << 2;
         Material steel, heat;
         Transform furnaceFan, basementFan;
@@ -24,6 +25,8 @@ namespace Dollwright.RetrievalDemo
             Segment(new Vector2(-2.8f,FactoryStart.y),new Vector2(-2.8f,8),wall:true);
             Ring(0,5.05f,3.66f,ceiling:true);
             Floor(2.15f,5.8f,2.25f);
+            var rightWall=Segment(new Vector2(5.8f,VentRoof),new Vector2(5.8f,8),wall:true);
+            rightWall.mesh.name="按钮 A 右侧挡墙";
             Plate(4.75f,2.25f);
             FactoryLabel("A",new Vector2(4.75f,2.66f));
             furnaceFan = FactoryFan(new Vector2(4.92f,.48f),56);
@@ -56,14 +59,24 @@ namespace Dollwright.RetrievalDemo
                 new Vector3(BridgeEnd-BridgeStart,.48f,.64f),heat);
             Floor(BridgeEnd,1,Basement);
             Segment(new Vector2(1,Basement),new Vector2(3.2f,Basement),breakBit:FactoryExitDoor);
-            Segment(new Vector2(3.2f,Basement),new Vector2(3.2f,-1.58f),wall:true);
+            Segment(new Vector2(3.2f,VentRoof),new Vector2(3.2f,-1.58f),wall:true);
             basementFan = FactoryFan(new Vector2(3.48f,-3.50f),90);
             for(int i=0;i<5;i++){
                 var arrow=Arrow(2.4f-i*2.35f,-3.47f);
                 arrow.localRotation=Quaternion.Euler(0,0,90);
             }
-            Floor(.75f,9.05f,-7.18f);
-            finish=new Vector2(8.12f,-7.18f);
+            Floor(.75f,9.05f,VentFloor);
+            var ventRoof=Segment(new Vector2(3.2f,VentRoof),new Vector2(9.05f,VentRoof));
+            ventRoof.mesh.name="通风管道顶板";
+            ventRoof.mesh.GetComponent<Renderer>().sharedMaterial=steel;
+            blockers.Add(ventRoof);
+            var ductWall=Paint(new Color(.19f,.25f,.29f));
+            Shape("通风管道内壁",new Vector3(6.125f,(VentFloor+VentRoof)*.5f,.57f),
+                new Vector3(5.85f,VentRoof-VentFloor,.18f),ductWall);
+            for(int i=0;i<4;i++)
+                Shape("管道接缝",new Vector3(4.08f+i*1.46f,(VentFloor+VentRoof)*.5f,.44f),
+                    new Vector3(.06f,VentRoof-VentFloor,.06f),stone);
+            finish=new Vector2(8.12f,VentFloor);
         }
 
         Transform FactoryFan(Vector2 point,float direction)

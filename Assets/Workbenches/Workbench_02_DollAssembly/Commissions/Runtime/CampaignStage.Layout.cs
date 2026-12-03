@@ -38,7 +38,7 @@ namespace Dollwright.RetrievalDemo
             t.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
             t.localScale=new Vector3(d.magnitude,width,.44f);
         }
-        void Segment(Vector2 a,Vector2 rest, int plate=-1, Vector2? pressedEnd=null, bool wall=false, int breakBit=0){
+        Surface Segment(Vector2 a,Vector2 rest, int plate=-1, Vector2? pressedEnd=null, bool wall=false, int breakBit=0){
             var s=new Surface{a=a,b=rest,off=rest,on=pressedEnd??rest,plate=plate,wall=wall,breakBit=breakBit};
             s.mesh=Shape(s.IsDoor?"活板门":wall?"挡墙":breakBit!=0?"铁门":"平台",Vector3.zero,Vector3.one,s.IsDoor?wood:breakBit!=0?steel:stone);
             if(s.IsDoor || wall || breakBit!=0)blockers.Add(s);
@@ -47,7 +47,7 @@ namespace Dollwright.RetrievalDemo
                 var hinge=Shape("活板门铰轴",new Vector3(a.x,a.y,-.26f),new Vector3(.22f,.07f,.22f),brass,PrimitiveType.Cylinder);
                 hinge.localRotation=Quaternion.Euler(90,0,0);
             }
-            surfaces.Add(s);DrawSurface(s);
+            surfaces.Add(s);DrawSurface(s);return s;
         }
         void DrawSurface(Surface s){
             Vector2 first=s.a,last=s.b;

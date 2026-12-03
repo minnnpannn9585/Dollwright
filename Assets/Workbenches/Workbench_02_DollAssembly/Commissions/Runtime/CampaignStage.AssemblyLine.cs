@@ -49,6 +49,13 @@ namespace Dollwright.RetrievalDemo
             Shape("废弃人偶头部",new Vector3(12.28f,LineUpperFloor+.73f,.02f),
                 new Vector3(.35f,.34f,.31f),stone,PrimitiveType.Sphere);
 
+            // Match the scrap silhouette to the campaign's side-view collision surfaces.
+            const float scrapLeft=11.76f, scrapRight=12.46f;
+            float scrapTop=LineUpperFloor+.9f;
+            blockers.Add(new Surface{a=new Vector2(scrapLeft,LineUpperFloor),b=new Vector2(scrapLeft,scrapTop),wall=true});
+            blockers.Add(new Surface{a=new Vector2(scrapRight,LineUpperFloor),b=new Vector2(scrapRight,scrapTop),wall=true});
+            surfaces.Add(new Surface{a=new Vector2(scrapLeft,scrapTop),b=new Vector2(scrapRight,scrapTop)});
+
             // Walking left off the second door reaches the other side of the same wall.
             Floor(LineWallX,3.38f,LineReturnLedge);
             Segment(new Vector2(3.38f,LineForkFloor),new Vector2(5.07f,LineForkFloor),breakBit:2);

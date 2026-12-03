@@ -151,6 +151,12 @@ namespace Dollwright.Graybox.Tests
         }
 
         SwingToA();
+        Vector2 atA=run.Feet;
+        Tick(140,1);
+        Assert.That(run.Feet.x,Is.EqualTo(5.49f).Within(.08f),"The wall past A must stop the player");
+        AtY(2.25f);
+        run.Rewind(140);
+        Assert.AreEqual(atA,run.Feet);
         // Without a part left on A, flying over the furnace resets to the first spawn.
         for(int n=0;n<230;n++){
             Tick(1,-1,true);
@@ -194,10 +200,14 @@ namespace Dollwright.Graybox.Tests
         Walk(-11.55f);
         Assert.IsTrue(run.Drop(Index(1)));
         Tick(38);
-        Walk(2.1f);
+        Walk(2.87f);
         AtY(-4.4f);
-        Tick(45,0,true);
+        Tick(12,1,true);
+        Assert.LessOrEqual(run.Feet.x,2.92f,"The duct entrance must block sideways movement until the doll drops below its roof");
+        Tick(38,1);
         AtY(-7.18f);
+        Assert.Greater(run.Feet.x,3.5f,"The doll should be able to continue inside the ventilation duct");
+        Assert.IsNotNull(run.transform.Find("通风管道顶板"));
         Walk(8.12f);
         Assert.IsFalse(campaign.stage);
         Assert.IsFalse(campaign.progress.factoryCheckpoint);
@@ -251,6 +261,9 @@ namespace Dollwright.Graybox.Tests
             AtY(7.50f);
             Walk(10.72f);
             Assert.IsTrue(run.Reward);
+            Advance(95,1);
+            Assert.That(run.Feet.x,Is.EqualTo(11.45f).Within(.08f),"The scrap doll must stop forward movement");
+            AtY(7.50f);
             Walk(4.5f);
             Advance(45,0,true);
             AtY(4.63f);
