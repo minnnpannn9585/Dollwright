@@ -23,7 +23,7 @@ namespace Dollwright.RetrievalDemo
             Floor(-2.8f,-.88f,FactoryStart.y);
             Segment(new Vector2(-2.8f,FactoryStart.y),new Vector2(-2.8f,8),wall:true);
             Ring(0,5.05f,3.66f,ceiling:true);
-            Floor(3.25f,5.8f,2.25f);
+            Floor(2.15f,5.8f,2.25f);
             Plate(4.75f,2.25f);
             FactoryLabel("A",new Vector2(4.75f,2.66f));
             furnaceFan = FactoryFan(new Vector2(4.92f,.48f),56);

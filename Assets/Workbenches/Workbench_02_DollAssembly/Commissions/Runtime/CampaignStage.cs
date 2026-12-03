@@ -116,7 +116,9 @@ namespace Dollwright.RetrievalDemo
             if(now.ring!=ring){
                 now.ring=ring;var d=now.feet-rings[ring];
                 float angle=Mathf.Clamp(Mathf.Atan2(d.x,-d.y),-1.18f,1.18f);
-                now.amplitude=Mathf.Max(.68f,Mathf.Abs(angle)+.03f);now.phase=Mathf.Asin(angle/now.amplitude);
+                float firstSwingAmplitude=Level==4?.86f:.68f;
+                now.amplitude=Mathf.Max(firstSwingAmplitude,Mathf.Abs(angle)+.03f);
+                now.phase=Mathf.Asin(angle/now.amplitude);
             }
             now.amplitude=Mathf.MoveTowards(now.amplitude,MaxAngle,.34f*dt);
             now.phase+=dt*2.45f;

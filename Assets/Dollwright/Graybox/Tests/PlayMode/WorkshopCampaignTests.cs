@@ -129,15 +129,24 @@ namespace Dollwright.Graybox.Tests
         run.Rewind(130);
         Assert.AreEqual(arrival,run.Feet);
 
+        const int landingTicks=75;
+        void LandFromFirstSwing(int releaseTick){
+            Tick(releaseTick,0,true);
+            Assert.IsTrue(run.Hanging);
+            Tick(landingTicks);
+            Assert.That(run.Feet.y,Is.EqualTo(2.25f).Within(.08f),
+                "First swing should reach platform A when released at tick "+releaseTick+": "+run.Feet);
+            Assert.That(run.Feet.x,Is.InRange(2.14f,5.81f));
+        }
+        // Test early release, near the crest, and shortly after it, without steering.
+        foreach(int releaseTick in new[]{29,49,58}){
+            LandFromFirstSwing(releaseTick);
+            run.Rewind(releaseTick+landingTicks);
+            Assert.AreEqual(arrival,run.Feet);
+        }
         void SwingToA(){
-            for(int n=0;n<240;n++){
-                Tick(1,0,true);
-                if(run.Hanging && run.SwingAngle>1.22f)break;
-            }
-            Assert.Greater(run.SwingAngle,1.22f);
-            Tick(1,1);
+            LandFromFirstSwing(49);
             Walk(4.75f);
-            Tick(15);
             AtY(2.25f);
         }
 
