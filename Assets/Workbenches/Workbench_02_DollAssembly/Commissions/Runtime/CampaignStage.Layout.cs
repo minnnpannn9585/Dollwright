@@ -113,8 +113,9 @@ namespace Dollwright.RetrievalDemo
                 // The second ring's right crest and the pickup share the same fixed rope length.
                 prizePoint=rings[1]+new Vector2(Mathf.Sin(MaxAngle),-Mathf.Cos(MaxAngle))*Rope;
             }else if(Level==4)LayoutFactory();
-            else LayoutAssemblyLine();
-            if(Level==1 || Level>=3){
+            else if(Level==5)LayoutAssemblyLine();
+            else LayoutLineB();
+            if(Level==1 || (Level>=3 && Level<=5)){
                 int kind=Level==1?FreeAssembly.Hook:Level==3?FreeAssembly.Wing:
                     Level==4?FreeAssembly.Boots:FreeAssembly.SteelHelmet;
                 prize=Shape(Level==1?"吊环手":Level==3?"滑翔翼":Level==4?"钢铁双腿":"钢铁头盔",

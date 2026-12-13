@@ -12,6 +12,8 @@ namespace Dollwright.RetrievalDemo
             public Vector2 feet,velocity;
             public int ring,brokenDoors;
             public LineRail lineRail;
+            public LineBMode lineBMode;
+            public float clampPickupX;
             public float railDistance,beltTime;
             public float phase,amplitude,time,door1,door2,dark;
             public bool reward,fHeld;
@@ -38,7 +40,7 @@ namespace Dollwright.RetrievalDemo
         public List<WorkshopCampaign.Piece> Remaining(){
             var result=new List<WorkshopCampaign.Piece>();for(int i=0;i<outfit.Count;i++)if(!now.loose[i].used)result.Add(outfit[i]);return result;
         }
-        string hint;float hintEnd;bool menu;Vector2 menuScroll;
+        string hint;float hintEnd;bool menu,clampRequested,lineBFPressed;Vector2 menuScroll;
         GUIStyle hintStyle,choiceStyle;
 
         public void Initialize(WorkshopCampaign campaign,int level,List<WorkshopCampaign.Piece> pieces,FreeAssembly free){
@@ -88,18 +90,20 @@ namespace Dollwright.RetrievalDemo
             }
         }
         public bool Drop(int i){
-            if(now.dark>0||i<0||i>=outfit.Count||now.loose[i].used)return false;
+            if(now.dark>0||now.lineBMode==LineBMode.Clamp||i<0||i>=outfit.Count||now.loose[i].used)return false;
             history.Add(now);
             now.loose=(LoosePiece[])now.loose.Clone();
             var pos=now.feet+(Level==5?LineNormal():Vector2.up)*.26f;
             now.loose[i]=new LoosePiece{used=true,at=pos,rotation=actor.localRotation*outfit[i].rotation,time=now.time,floor=FloorBelow(pos)};
             if(!Has(FreeAssembly.Hook))now.ring=-1;
             if(Level==5 && IsOnMagnet && !Has(FreeAssembly.Boots))LeaveMagnet(false);
-            if(!Has(0) && !Has(FreeAssembly.SteelHelmet))now.dark=.65f;
+            if(Level==6 && ((now.lineBMode==LineBMode.Shaft && !Has(FreeAssembly.Boots)) ||
+                (now.lineBMode==LineBMode.Magnet && !Has(FreeAssembly.SteelHelmet))))ReleaseLineBMagnet();
+            if(!Has(0) && !Has(FreeAssembly.SteelHelmet) && !(Level==6 && InClampZone))now.dark=.65f;
             menu=false;SyncView();return true;
         }
         public void Rewind(int frames){
-            menu=false;
+            menu=false;clampRequested=false;lineBFPressed=false;
             for(int i=0;i<frames && history.Count>0;i++){int last=history.Count-1;now=history[last];history.RemoveAt(last);}
             SyncView();
         }
@@ -175,6 +179,7 @@ namespace Dollwright.RetrievalDemo
                 else now.velocity.y=Mathf.Max(now.velocity.y,-1.45f);
             }
             if(Level==4)ApplyFactoryWind(prev,glide,dt);
+            if(Level==6)ApplyLineBWind(prev,glide);
             now.feet+=now.velocity*dt;
             BlockByDoors(prev);
             foreach(var s in surfaces){
@@ -185,9 +190,9 @@ namespace Dollwright.RetrievalDemo
                     now.feet.y=h;now.velocity.y=0;
                 }
             }
-            now.feet.x=Level==4?Mathf.Clamp(now.feet.x,-12.65f,8.8f):Mathf.Clamp(now.feet.x,-1.4f,Level==1?13:Level==2?21:Level==3?31.3f:19.35f);
+            now.feet.x=Level==4?Mathf.Clamp(now.feet.x,-12.65f,8.8f):Mathf.Clamp(now.feet.x,-1.4f,Level==1?13:Level==2?21:Level==3?31.3f:Level==6?22f:19.35f);
         }
-        public void Advance(float axis,bool f,float dt){
+        public void Advance(float axis,bool f,float dt,bool interact=false){
             if(!isActiveAndEnabled)return;
             history.Add(now);now.time+=dt;
             if(now.dark>0){now.dark-=dt;if(now.dark<=0)owner.Return(this,false,false,true);return;}
@@ -196,35 +201,39 @@ namespace Dollwright.RetrievalDemo
             if(trapdoors.Count>1)
                 now.door2=Mathf.MoveTowards(now.door2,pressed[trapdoors[1].plate]?1:0,dt*2.4f);
             PoseDoors();
-            bool stomp=Level>=4 && !IsOnMagnet && f && !now.fHeld && BreakIronDoor();
+            bool fDown=f && !now.fHeld;
+            bool stomp=(Level==4 || Level==5) && !IsOnMagnet && fDown && BreakIronDoor();
             now.fHeld=f;
             bool canCatchRing=Level!=4 || now.feet.y>=FactoryStart.y-.15f;
-            int ring=!stomp && f && Has(FreeAssembly.Hook)?(Hanging?now.ring:canCatchRing?NearRing():-1):-1;
+            bool riding=Level==6 && AdvanceLineB(axis,fDown,interact,dt);
+            int ring=!riding && !stomp && f && Has(FreeAssembly.Hook)?(Hanging?now.ring:canCatchRing?NearRing():-1):-1;
             if(ring>=0){
                 Vector2 previous=now.feet;
                 Swing(ring,dt);
                 if(BlockByDoors(previous))now.ring=-1;
+                if(Level==3 && ring==1 && Vector2.Distance(now.feet,prizePoint)<=WingPickupRadius)
+                    now.reward=true;
             }
             else{
-                if(Level==3 && now.ring==1 && !now.reward &&
-                    Vector2.Distance(now.feet,prizePoint)<=WingPickupRadius)now.reward=true;
                 now.ring=-1;
-                if(Level!=5 || !AdvanceLineRail(axis,dt))Travel(axis,f&&Has(FreeAssembly.Wing),dt);
+                if(!riding && (Level!=5 || !AdvanceLineRail(axis,dt)))Travel(axis,f&&Has(FreeAssembly.Wing),dt);
             }
-            if((Level==1 || Level>=4) && Vector2.Distance(now.feet,prizePoint)<.65f)now.reward=true;
+            if((Level==1 || Level==4 || Level==5) && Vector2.Distance(now.feet,prizePoint)<.65f)now.reward=true;
             if(((Level==3 && !owner.progress.checkpoint) || (Level==4 && !owner.progress.factoryCheckpoint)) && now.reward && Vector2.Distance(now.feet,refitPoint)<.75f){owner.Return(this,false,true,true);return;}
             bool reachedExit=Vector2.Distance(now.feet,finish)<.48f || (Level==5 && now.lineRail==LineRail.Belt &&
                 Vector2.Distance(now.feet,LineBeltExit)<.38f);
-            if(reachedExit && (Level==2||now.reward) && (Level!=4 || (now.brokenDoors&FactoryExitDoor)!=0)){
+            if(Level==6 ? LineBExit!=0 : reachedExit && (Level==2||now.reward) && (Level!=4 || (now.brokenDoors&FactoryExitDoor)!=0)){
                 owner.Return(this,true,false,true);return;
             }
-            bool died=Level==4?FactoryHazard():now.feet.y<(Level==3&&now.feet.x>13?-1:-4);
+            if(Level==6 && now.lineBMode!=LineBMode.Clamp && !InClampZone && !Has(0) && !Has(FreeAssembly.SteelHelmet))
+                now.dark=.65f;
+            bool died=Level==4?FactoryHazard():Level==6?LineBFell():now.feet.y<(Level==3&&now.feet.x>13?-1:-4);
             if(died){now=start;history.Clear();}
             SyncView();
         }
         void SyncView(){
             PoseDoors();Weigh();
-            Vector2 normal=Level==5?LineNormal():Vector2.up;
+            Vector2 normal=Level==5?LineNormal():Level==6?LineBNormal():Vector2.up;
             actor.localPosition=(Vector3)(now.feet+normal*.61f)+Vector3.back*.45f;
             actor.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(-normal.x,normal.y)*Mathf.Rad2Deg);
             for(int i=0;i<visuals.Count;i++){
@@ -243,13 +252,16 @@ namespace Dollwright.RetrievalDemo
                     if(surface.breakBit!=0)surface.mesh.gameObject.SetActive(Unbroken(surface));
             if(Level==4)SyncFactoryView();
             if(Level==5)SyncAssemblyLine();
+            if(Level==6)SyncLineB();
             if(workshopArt)SyncWorkshopArt();
         }
         void Update(){
             if(Input.GetKeyDown(KeyCode.Escape)){owner.Return(this,false,false,false);return;}
             if(Input.GetKey(KeyCode.Z)){menu=false;return;}
             if(now.dark>0)return;
-            if(Input.GetMouseButtonDown(1))menu=!menu;
+            if(Input.GetMouseButtonDown(1) && now.lineBMode!=LineBMode.Clamp)menu=!menu;
+            if(Level==6 && !menu && CanUseClamp && Input.GetKeyDown(KeyCode.E))clampRequested=true;
+            if(Level==6 && !menu && Input.GetKeyDown(KeyCode.F))lineBFPressed=true;
             foreach(var p in switches)if(Vector2.Distance(now.feet,p)<1.7f)Hint(16,"右键打开部件菜单  ·  左键选择放下");
             if(Has(FreeAssembly.Hook)&&NearRing()>=0){
                 if(Level==2)Hint(32,"按住 F 抓环  ·  松开后再按 F 换环");
@@ -258,10 +270,12 @@ namespace Dollwright.RetrievalDemo
             if((Level==3&&owner.progress.checkpoint) || (Level==4 && Has(FreeAssembly.Wing) && !HasSteel && now.feet.x>3.25f))Hint(8,"风中按住 F 展翼");
             if(Level>=4 && Has(FreeAssembly.Boots) && IronDoorUnderfoot()!=null && (Level==4 || now.reward))Hint(64,"站在铁门上按 F 砸穿");
             if(Level==5)HintAssemblyLine();
+            if(Level==6)HintLineB();
         }
         void FixedUpdate(){
             if(Input.GetKey(KeyCode.Z)){Rewind(3);return;}
-            if(!menu)Advance((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),Input.GetKey(KeyCode.F),Time.fixedDeltaTime);
+            if(!menu)Advance((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),Input.GetKey(KeyCode.F)||lineBFPressed,Time.fixedDeltaTime,clampRequested);
+            clampRequested=false;lineBFPressed=false;
         }
         void OnGUI(){
             if(now.dark>0){GUI.color=Color.black;GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=Color.white;return;}
@@ -271,7 +285,10 @@ namespace Dollwright.RetrievalDemo
                 GUI.Box(rect,"");GUILayout.BeginArea(rect);menuScroll=GUILayout.BeginScrollView(menuScroll);
                 for(int i=0;i<outfit.Count;i++)if(!now.loose[i].used && GUILayout.Button(visuals[i].name.Replace("(Clone)","")+"  ·  "+(i+1),choiceStyle,GUILayout.Height(30)))Drop(i);
                 GUILayout.EndScrollView();GUILayout.EndArea();
-            }else if(Time.unscaledTime<hintEnd)GUI.Box(new Rect(Screen.width*.5f-160,Screen.height-58,320,34),hint,hintStyle);
+            }else if(Level==6 && CanUseClamp)GUI.Box(new Rect(Screen.width*.5f-84,Screen.height-58,168,34),"E  ·  交给夹子",hintStyle);
+            else if(now.lineBMode==LineBMode.Belt && Has(FreeAssembly.SteelHelmet) && HelmetInReach(out _))
+                GUI.Box(new Rect(Screen.width*.5f-84,Screen.height-58,168,34),"F  ·  头盔吸附",hintStyle);
+            else if(Time.unscaledTime<hintEnd)GUI.Box(new Rect(Screen.width*.5f-160,Screen.height-58,320,34),hint,hintStyle);
         }
     }
 }

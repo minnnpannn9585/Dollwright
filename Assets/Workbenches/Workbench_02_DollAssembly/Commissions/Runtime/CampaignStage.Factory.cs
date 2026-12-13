@@ -96,7 +96,7 @@ namespace Dollwright.RetrievalDemo
             return rotor;
         }
 
-        void FactoryLabel(string title, Vector2 point)
+        GameObject FactoryLabel(string title, Vector2 point)
         {
             var g=new GameObject(title,typeof(RectTransform),typeof(Canvas),typeof(Text));
             var rect=(RectTransform)g.transform;
@@ -113,6 +113,7 @@ namespace Dollwright.RetrievalDemo
             label.color=new Color(.96f,.86f,.67f);
             label.alignment=TextAnchor.MiddleCenter;
             label.raycastTarget=false;
+            return g;
         }
 
         bool Unbroken(Surface surface) => (now.brokenDoors & surface.breakBit)==0;

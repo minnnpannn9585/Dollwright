@@ -8,11 +8,11 @@ namespace Dollwright.RetrievalDemo
     public sealed class WorkshopCampaign : MonoBehaviour
     {
         public const string SaveKey="Dollwright.Workbench2.PaperCommissions.v1";
-        public static readonly string[] Titles={"工作室","街道 1","街道 2","工厂 1（炼钢炉）","工厂 2（流水线 A）"};
+        public static readonly string[] Titles={"工作室","街道 1","街道 2","工厂 1（炼钢炉）","工厂 2（流水线 A）","工厂 3（流水线 B）"};
         [Serializable] public struct Piece { public int kind; public Vector3 position; public Quaternion rotation; }
         [Serializable] public class Progress
         {
-            public int unlocked=1, hints;
+            public int unlocked=1, hints, assemblyLineBExits;
             public bool hook, wing, checkpoint, steel, factoryCheckpoint, steelHelmet;
             public List<Piece> factoryPlateA;
             public List<Piece> outfit;
@@ -35,6 +35,7 @@ namespace Dollwright.RetrievalDemo
             // A legacy save with the wing and no refit checkpoint has finished Street 2.
             if(progress.unlocked==3 && progress.wing && !progress.checkpoint)progress.unlocked=4;
             if(progress.unlocked==4 && progress.steel && !progress.factoryCheckpoint)progress.unlocked=5;
+            if(progress.unlocked==5 && progress.steelHelmet)progress.unlocked=6;
             for(int i=0;i<papers.Length;i++)BuildPaper(i);
             RefreshPapers();
         }
@@ -44,13 +45,13 @@ namespace Dollwright.RetrievalDemo
             var sheet=new GameObject("委托纸样_"+Titles[i],typeof(RectTransform),typeof(Canvas),typeof(Image),typeof(BoxCollider));
             var rect=(RectTransform)sheet.transform;rect.SetParent(transform,false);
             var rotation=WorkbenchProjection.ProjectionFrame;
-            rect.SetPositionAndRotation(WorkbenchProjection.PaperCenter+rotation*new Vector3((i-2)*.243f,.08f,-.045f),rotation*Quaternion.Euler(0,0,(2-i)*1.5f));
+            rect.SetPositionAndRotation(WorkbenchProjection.PaperCenter+rotation*new Vector3((i%3-1)*.27f,i<3?.22f:-.10f,-.045f),rotation*Quaternion.Euler(0,0,(1-i%3)*1.5f));
             rect.localScale=Vector3.one*.00145f;rect.sizeDelta=new Vector2(155,195);
             var canvas=sheet.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;canvas.worldCamera=bench.view;
             sheet.GetComponent<Image>().color=new Color(.86f,.79f,.65f);
             var label=new GameObject("Title",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             label.transform.SetParent(rect,false);label.rectTransform.sizeDelta=rect.sizeDelta;
-            label.font=Font;label.fontSize=32;label.alignment=TextAnchor.MiddleCenter;label.color=new Color(.19f,.15f,.12f);label.text=i==3?"工厂 1\n炼钢炉":i==4?"工厂 2\n流水线 A":Titles[i];
+            label.font=Font;label.fontSize=32;label.alignment=TextAnchor.MiddleCenter;label.color=new Color(.19f,.15f,.12f);label.text=i==3?"工厂 1\n炼钢炉":i==4?"工厂 2\n流水线 A":i==5?"工厂 3\n流水线 B":Titles[i];
             var pin=new GameObject("Pin",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             pin.transform.SetParent(rect,false);pin.rectTransform.sizeDelta=new Vector2(9,9);pin.rectTransform.anchoredPosition=new Vector2(0,83);pin.color=new Color(.39f,.27f,.13f);
             papers[i]=sheet.GetComponent<BoxCollider>();papers[i].size=new Vector3(155,195,2);
@@ -91,6 +92,18 @@ namespace Dollwright.RetrievalDemo
                     return false;
                 }
                 if(!Requires(FreeAssembly.Hook)||!Requires(FreeAssembly.Wing))return false;
+            }else if(level==6){
+                bool Wears(int kind)=>parts.Exists(p=>p.kind==kind);
+                bool hook=Wears(FreeAssembly.Hook), helmet=Wears(FreeAssembly.SteelHelmet);
+                bool canGlide=hook && Wears(FreeAssembly.Wing) && Wears(0) && Wears(3);
+                // The hook can also carry the doll across the shaft to the lower belt.
+                bool canReachHeadRail=helmet && (Wears(FreeAssembly.Boots) || hook);
+                if(!canGlide && !canReachHeadRail){
+                    if(helmet)bench.warehouse.ShowReturnedPart(FreeAssembly.Boots);
+                    bench.Free.Require(helmet?"入口磁力墙需要钢铁双腿，也可以用吊环右臂越过。":
+                        "上路需要基础头、基础双腿、吊环右臂和滑翔翼；下路可用钢铁头盔和钢铁双腿。");
+                    return false;
+                }
             }else if(level>=2 && !Requires(level==3 && progress.checkpoint?FreeAssembly.Wing:FreeAssembly.Hook)){
                 return false;
             }
@@ -116,6 +129,7 @@ namespace Dollwright.RetrievalDemo
                 if(run.Level==3)progress.checkpoint=false;
                 if(run.Level==4){progress.factoryCheckpoint=false;progress.factoryPlateA=null;}
                 if(run.Level==5)progress.steelHelmet=true;
+                if(run.Level==6)progress.assemblyLineBExits|=run.LineBExit;
             }
             if(refit && run.Level==4){
                 progress.steel=true;progress.factoryCheckpoint=true;progress.factoryPlateA=run.PartsOnPlate(0);

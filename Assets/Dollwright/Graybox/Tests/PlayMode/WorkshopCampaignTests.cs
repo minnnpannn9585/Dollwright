@@ -13,6 +13,162 @@ namespace Dollwright.Graybox.Tests
     [SetUp] public void StartFresh(){backup=PlayerPrefs.GetString(WorkshopCampaign.SaveKey,null);PlayerPrefs.DeleteKey(WorkshopCampaign.SaveKey);}
     [TearDown] public void RestoreSave(){if(string.IsNullOrEmpty(backup))PlayerPrefs.DeleteKey(WorkshopCampaign.SaveKey);else PlayerPrefs.SetString(WorkshopCampaign.SaveKey,backup);PlayerPrefs.Save();}
 
+
+    [UnityTest] public IEnumerator LineBUsesTheHeadToTransferFromBeltToClamp(){
+        PlayerPrefs.SetString(WorkshopCampaign.SaveKey,"{\"unlocked\":5,\"hook\":true,\"wing\":true,\"steel\":true,\"steelHelmet\":true}");
+        yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");yield return null;
+        var bench=Object.FindObjectOfType<RetrievalDemoController>();
+        var campaign=bench.campaign;var free=bench.Free;
+        Assert.AreEqual(6,campaign.progress.unlocked);
+        bench.OpenAssembly();free.ResetParts();
+        foreach(int kind in new[]{FreeAssembly.SteelHelmet,1,FreeAssembly.Boots})Assert.IsTrue(free.Equip(kind));
+        Physics.SyncTransforms();
+        var paper=GameObject.Find("委托纸样_"+WorkshopCampaign.Titles[5]);
+        Assert.IsNotNull(paper);
+        var screen=bench.view.WorldToScreenPoint(paper.transform.position);
+        Assert.That(screen.x,Is.InRange(0f,(float)Screen.width));
+        Assert.That(screen.y,Is.InRange(0f,(float)Screen.height));
+        Assert.IsTrue(campaign.ClickPaper(screen));
+        var run=campaign.stage;Assert.AreEqual(6,run.Level);
+        int Part(int kind)=>campaign.progress.outfit.FindIndex(p=>p.kind==kind);
+        int TickUntil(System.Func<bool> condition,float axis=0,bool f=false){
+            int n=0;
+            while(!condition() && n<500 && campaign.stage){run.Advance(axis,f,.02f);n++;}
+            Assert.IsTrue(condition(),"Line B at "+run.Feet);
+            return n;
+        }
+        void Board(){
+            TickUntil(()=>run.Feet.x>1.94f && Mathf.Abs(run.Feet.y+4.4f)<.06f,1);
+            Assert.IsTrue(run.Drop(Part(FreeAssembly.Boots)));
+            TickUntil(()=>run.Feet.x>4);
+        }
+        Board();
+        // An early press held throughout the ride cannot catch the magnet.
+        TickUntil(()=>run.Feet==Vector2.zero,0,true);
+        Assert.AreEqual(4,run.Weight);
+        Board();
+        TickUntil(()=>run.Feet.x>=7.70f);
+        run.Advance(0,true,.02f);
+        var attached=run.Feet;
+        for(int i=0;i<45;i++)run.Advance(0,true,.02f);
+        Assert.AreEqual(attached,run.Feet,"Holding F must not release the helmet");
+        int CrossElbow(float target,int direction){
+            int steps=0;
+            var doll=run.transform.Find("人偶");
+            while((target-run.Feet.x)*direction>0 && steps<160){
+                var previous=run.Feet;
+                var rotation=doll.localRotation;
+                run.Advance(direction,false,.02f);
+                Assert.Greater((run.Feet.x-previous.x)*direction,0,"Feet reversed at the magnet corner");
+                Assert.Less(Vector2.Distance(previous,run.Feet),.08f);
+                Assert.Less(Quaternion.Angle(rotation,doll.localRotation),2f);
+                steps++;
+            }
+            Assert.Less(steps,160);
+            return steps;
+        }
+        CrossElbow(13.45f,1);
+        CrossElbow(11.70f,-1);
+        CrossElbow(12.55f,1);
+        Vector2 left=run.Feet;
+        int along=TickUntil(()=>run.Feet.x>=14.86f,1);
+        void ReleaseToPlatform(){
+            run.Advance(0,true,.02f);
+            TickUntil(()=>Mathf.Abs(run.Feet.y+.46f)<.03f);
+        }
+        ReleaseToPlatform();
+        int helmet=Part(FreeAssembly.SteelHelmet);
+        Assert.IsTrue(run.Drop(helmet));
+        for(int n=0;n<85;n++)run.Advance(0,false,.02f);
+        Assert.IsTrue(campaign.stage,"Standing headless anywhere on the transfer ledge must be safe");
+        run.Advance(0,false,.02f,true);
+        int ride=TickUntil(()=>run.Feet.x>16);
+        run.Rewind(ride+1+85+1);
+        Assert.IsTrue(run.Remaining().Exists(p=>p.kind==FreeAssembly.SteelHelmet));
+        int back=0;
+        while(run.Feet!=left && back++<along+100)run.Rewind(1);
+        Assert.AreEqual(left,run.Feet);
+        ReleaseToPlatform();
+        for(int n=0;n<45;n++)run.Advance(0,false,.02f);
+        Assert.That(run.Feet.x,Is.EqualTo(left.x).Within(.015f));
+        run.Advance(0,false,.02f,true);
+        Assert.IsFalse(run.Remaining().Exists(p=>p.kind==FreeAssembly.SteelHelmet),"E unmounts the helmet automatically");
+        run.Rewind(1);
+        Assert.IsTrue(run.Remaining().Exists(p=>p.kind==FreeAssembly.SteelHelmet));
+        run.Advance(0,false,.02f,true);
+        TickUntil(()=>!campaign.stage,-1,true);
+        Assert.AreEqual(2,campaign.progress.assemblyLineBExits);
+    }
+
+    [UnityTest] public IEnumerator LineBRejectsStrandedHelmetAndAcceptsHookAccess(){
+        PlayerPrefs.SetString(WorkshopCampaign.SaveKey,"{\"unlocked\":6,\"hook\":true,\"wing\":true,\"steel\":true,\"steelHelmet\":true}");
+        yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");yield return null;
+        var bench=Object.FindObjectOfType<RetrievalDemoController>();
+        var campaign=bench.campaign;
+        bench.OpenAssembly();var free=bench.Free;free.ResetParts();
+        foreach(int kind in new[]{FreeAssembly.SteelHelmet,3,1})Assert.IsTrue(free.Equip(kind));
+        Assert.IsFalse(campaign.Enter(6));
+        Assert.IsFalse(campaign.stage);
+        Assert.AreEqual(RetrievalDemoController.Mode.Assembly,bench.State);
+        StringAssert.Contains("钢铁双腿",free.Notice);
+        Assert.IsTrue(free.Equip(FreeAssembly.Hook));
+        Assert.IsTrue(campaign.Enter(6),free.Notice);
+        var run=campaign.stage;
+        void Until(System.Func<bool> goal,int axis,bool f=false){
+            for(int n=0;n<400 && !goal();n++)run.Advance(axis,f,.02f);
+            Assert.IsTrue(goal(),"Hook access to the lower belt at "+run.Feet);
+        }
+        Until(()=>run.Hanging && run.SwingAngle>.95f,0,true);
+        Until(()=>run.Feet.x>=4.8f,1);
+        Until(()=>Mathf.Abs(run.Feet.y-.05f)<.06f,0);
+        Until(()=>run.Feet.x<=2f,-1);
+        Until(()=>Mathf.Abs(run.Feet.y+4.4f)<.06f,0);
+        Until(()=>Mathf.Abs(run.Feet.x-2f)<.09f,1);
+        Assert.IsTrue(run.Drop(campaign.progress.outfit.FindIndex(p=>p.kind==3)));
+        Until(()=>run.Feet.x>7.70f,0);
+        run.Advance(0,true,.02f);
+        Until(()=>run.Feet.x>=13.7f,1);
+        run.Advance(0,true,.02f);
+        Until(()=>Mathf.Abs(run.Feet.y+.46f)<.03f,0);
+        run.Advance(0,false,.02f,true);
+        Until(()=>!campaign.stage,0);
+        Assert.AreEqual(2,campaign.progress.assemblyLineBExits);
+    }
+
+    [UnityTest] public IEnumerator LineBLightDollCanReachExitA(){
+        PlayerPrefs.SetString(WorkshopCampaign.SaveKey,"{\"unlocked\":6,\"hook\":true,\"wing\":true,\"steel\":true,\"steelHelmet\":true,\"assemblyLineBExits\":2}");
+        yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");yield return null;
+        var bench=Object.FindObjectOfType<RetrievalDemoController>();var campaign=bench.campaign;
+        bench.OpenAssembly();var free=bench.Free;free.ResetParts();
+        foreach(int kind in new[]{0,3,1,FreeAssembly.RightArm,FreeAssembly.Hook,FreeAssembly.Wing})
+            Assert.IsTrue(free.Equip(kind),"Equip "+kind);
+        Assert.IsTrue(campaign.Enter(6),free.Notice);
+        var run=campaign.stage;
+        void Until(System.Func<bool> goal,float axis,bool f=false){
+            for(int i=0;i<500 && campaign.stage && !goal();i++)run.Advance(axis,f,.02f);
+            Assert.IsTrue(goal(),"Upper route at "+run.Feet);
+        }
+        void DropPart(int kind)=>Assert.IsTrue(run.Drop(campaign.progress.outfit.FindIndex(p=>p.kind==kind)));
+        Until(()=>run.Hanging && run.SwingAngle>.95f,0,true);
+        Until(()=>run.Feet.x>=4.81f,1);
+        Until(()=>Mathf.Abs(run.Feet.y-.05f)<.06f,0);
+        DropPart(FreeAssembly.Hook);
+        Until(()=>run.Feet.x>6.65f,1,true);
+        Until(()=>run.Feet.y>4.62f,0,true);
+        Until(()=>run.Feet.x>=8.82f,1,true);
+        Until(()=>Mathf.Abs(run.Feet.y-4.42f)<.06f,0);
+        DropPart(1);
+        for(int i=0;i<35;i++)run.Advance(0,false,.02f);
+        Until(()=>run.Feet.x>=14.68f,1);
+        DropPart(FreeAssembly.RightArm);
+        for(int i=0;i<35;i++)run.Advance(0,false,.02f);
+        Until(()=>run.Feet.x>=19.08f,1,true);
+        Until(()=>run.Feet.y>=6.85f,0,true);
+        Until(()=>run.Feet.x>=20.84f,1,true);
+        Until(()=>!campaign.stage,1);
+        Assert.AreEqual(3,campaign.progress.assemblyLineBExits,"Both exits should be remembered");
+    }
+
     [UnityTest] public IEnumerator LostHeadReturnsHomeWithRemainingParts(){
         yield return SceneManager.LoadSceneAsync("Workbench_02_DollAssembly");yield return null;
         var b=Object.FindObjectOfType<RetrievalDemoController>();var c=b.campaign;
@@ -70,10 +226,12 @@ namespace Dollwright.Graybox.Tests
         Assert.IsFalse(s.Reward);Assert.Greater(s.Feet.y,1,"Ring transfer starts in the air");
         s.Advance(1,true,.02f);Assert.IsTrue(s.Hanging,"Must be able to catch ring 2 without a landing");
         s.Advance(0,false,.02f);Assert.IsFalse(s.Reward,"Releasing early must miss the wing");
-        s.Rewind(1);Crest(1.19f);
-        Assert.Greater(s.Feet.x,9.9f,"The player should be swinging from ring 2");
-        Assert.Less(s.SwingAngle,1.30f,"Exercise the widened pickup range below the old threshold");
-        s.Advance(0,false,.02f);Assert.IsTrue(s.Reward);s.Rewind(1);Assert.IsFalse(s.Reward);
+        s.Rewind(1);
+        for(int n=0;n<280 && !s.Reward;n++)s.Advance(0,true,.02f);
+        Assert.IsTrue(s.Hanging && s.Reward,"Collect the wing while F is still held on ring 2");
+        s.Rewind(1);Assert.IsFalse(s.Reward);
+        s.Advance(0,true,.02f);Assert.IsTrue(s.Reward);
+        Crest(1.19f);
         s.Advance(0,false,.02f);Walk(10.7f);Wait(90);
         if(c.stage)Walk(11.25f);
         Assert.IsTrue(c.progress.wing && c.progress.checkpoint,"Wing refit station was not reached from the earlier release at "+s.Feet);
@@ -296,6 +454,8 @@ namespace Dollwright.Graybox.Tests
         Vector2 button=run.Feet;
         int buttonTick=ticks;
         Walk(8.12f);
+        var unloadLabel=run.transform.Find("卸下双腿").gameObject;
+        Assert.IsFalse(unloadLabel.activeSelf,"An idle belt cannot invite unloading");
         Assert.IsTrue(run.Drop(Part(FreeAssembly.Boots)));
         Advance(50);
         Assert.That(run.Feet.x,Is.EqualTo(8.12f).Within(.10f),"An empty B must stop the conveyor");
@@ -305,7 +465,15 @@ namespace Dollwright.Graybox.Tests
         Walk(button.x);
         Assert.IsTrue(run.Drop(Part(FreeAssembly.RightArm)));
         Advance(12);
-        Walk(8.12f);
+        Walk(7.53f);
+        Assert.IsFalse(unloadLabel.activeSelf,"Too far to board, even though the belt is powered");
+        Until(()=>unloadLabel.activeSelf,1);
+        float firstPromptX=run.Feet.x;
+        Assert.IsTrue(run.Drop(Part(FreeAssembly.Boots)));
+        Advance(12);
+        Assert.Greater(run.Feet.x,firstPromptX+.30f,"Unloading as soon as prompted must board the belt");
+        run.Rewind(13);
+        Assert.IsTrue(unloadLabel.activeSelf);
         Advance(75,1);
         Assert.That(run.Feet.x,Is.EqualTo(8.23f).Within(.10f),"Even a running belt rejects a doll wearing legs");
         Assert.IsTrue(run.Drop(Part(FreeAssembly.Boots)));

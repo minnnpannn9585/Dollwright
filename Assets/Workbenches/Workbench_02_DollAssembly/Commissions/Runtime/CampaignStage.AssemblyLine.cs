@@ -15,6 +15,9 @@ namespace Dollwright.RetrievalDemo
         readonly List<Transform> lineRollers=new List<Transform>();
         static readonly Vector2 LineBeltEnd=LineBeltExit+Vector2.right*.72f;
         Surface lineFlap;
+        GameObject unloadLegsLabel;
+        bool AtRunningBeltEntrance=>now.lineRail==LineRail.None && pressed[1] &&
+            Vector2.Distance(now.feet,LineBeltStart)<.26f;
 
         bool IsOnMagnet=>now.lineRail==LineRail.OuterWall || now.lineRail==LineRail.InnerWall;
         bool HasLegs=>Has(3)||Has(4)||Has(FreeAssembly.Runners)||Has(FreeAssembly.Boots);
@@ -68,7 +71,7 @@ namespace Dollwright.RetrievalDemo
             Plate(6.45f,0);
             FactoryLabel("B",new Vector2(6.45f,.46f));
             Segment(new Vector2(8.54f,-.24f),new Vector2(8.54f,.53f),wall:true);
-            FactoryLabel("卸下双腿",new Vector2(8.72f,1.04f));
+            unloadLegsLabel=FactoryLabel("卸下双腿",new Vector2(8.72f,1.04f));
 
             Vector2[] beltGuide={LineBeltStart,LineBeltTurn,LineBeltEnd};
             for(int i=1;i<beltGuide.Length;i++){
@@ -118,7 +121,7 @@ namespace Dollwright.RetrievalDemo
                 }else if(Has(FreeAssembly.Boots) && axis<0 && now.feet.x>LineWallX &&
                     now.feet.x<=LineWallX+.40f && Mathf.Abs(now.feet.y-LineReturnLedge)<.10f){
                     now.lineRail=LineRail.InnerWall;
-                }else if(pressed[1] && !HasLegs && Vector2.Distance(now.feet,LineBeltStart)<.26f){
+                }else if(AtRunningBeltEntrance && !HasLegs){
                     now.lineRail=LineRail.Belt;
                 }else return false;
 
@@ -168,6 +171,7 @@ namespace Dollwright.RetrievalDemo
 
         void SyncAssemblyLine()
         {
+            unloadLegsLabel.SetActive(AtRunningBeltEntrance && HasLegs);
             for(int i=0;i<lineRollers.Count;i++)
                 lineRollers[i].localRotation=Quaternion.Euler(0,0,i*17-now.beltTime*310);
             cameraView.orthographicSize=Mathf.Max(3.45f,5.4f/Mathf.Max(.1f,cameraView.aspect));
@@ -182,8 +186,6 @@ namespace Dollwright.RetrievalDemo
                 Hint(256,"倒挂时放下一个部件，压住 A");
             if(!now.reward && IronDoorUnderfoot()!=null)
                 Hint(512,"先向右拾取废弃人偶旁的钢铁头盔");
-            if(now.feet.y<.4f && now.feet.x>7.4f && now.feet.x<8.55f)
-                Hint(1024,"B 启动齿轮带 · 卸下双腿搭乘");
         }
     }
 }
